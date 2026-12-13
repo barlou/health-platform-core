@@ -1,0 +1,54 @@
+name: CI platform core - Python library
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout health-platform-core
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      
+      - name: Checkout shared tools
+        uses: actions/checkout@v4
+        with:
+          repository: barlou/tools
+          ref: main
+          path: external-tools
+          token: ${{ secrets.GH_TOKEN }}
+
+      - name: Install shared packages and project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e external-tools/cloud_client
+          python -m pip install -e external-tools/log_framework
+          python -m pip install -e ".[dev]"
+
+      - name: Lint 
+        run: ruff check .
+
+      - name: Unit tests
+        run: pytest --cov=health_platform_core --cov-report=term-missing
+      
+      - name: Build wheel and source distribution
+        run: python -m build
+      
+      - name: Upload distributions 
+        uses: actions/upload-artifact@v4
+        with:
+          name: health-platform-core-dist
+          path: dist/*
+          if-no-files-found: error
